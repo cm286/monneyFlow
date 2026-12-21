@@ -1,9 +1,24 @@
+# Python
 __pycache__/
 *.pyc
 .env
 *.db
 .venv/
+
+# Node.js
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+*.tsbuildinfo
+
+# Flutter
 .dart_tool/
 build/
 .flutter-plugins*
 Pods/
+
+# Environment
+.env.local
+.env.production
+.env.development
