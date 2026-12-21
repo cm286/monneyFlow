@@ -6,8 +6,15 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import Budget, Category, Transaction, TransactionRule, User
-from ..schemas import CategoryIn, CategoryOut, CategoryUpdate
+from ..schemas import (
+    CategoryIn,
+    CategoryOut,
+    CategoryUpdate,
+    TransactionRuleIn,
+    TransactionRuleOut,
+)
 from ..security import current_user
+from ..services.classifier import FALLBACK, normalize
 
 router = APIRouter(prefix="/categories", tags=["categories"])
 
@@ -51,6 +58,99 @@ def create_category(data: CategoryIn, user: User = Depends(current_user), db: Se
     db.add(c)
     db.commit()
     return _out(c)
+
+
+def _rule_out(r: TransactionRule, cat: Category, updated_existing: int = 0) -> TransactionRuleOut:
+    return TransactionRuleOut(
+        id=r.id,
+        pattern=r.pattern,
+        kind=r.kind,
+        category_id=r.category_id,
+        category_name=cat.name,
+        category_color=cat.color,
+        priority=r.priority,
+        updated_existing=updated_existing,
+    )
+
+
+@router.get("/rules", response_model=list[TransactionRuleOut])
+def list_rules(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(
+        select(TransactionRule)
+        .where(TransactionRule.user_id == user.id)
+        .order_by(TransactionRule.priority.desc(), TransactionRule.pattern)
+    ).all()
+    cat_ids = {r.category_id for r in rows}
+    cats = {c.id: c for c in db.scalars(select(Category).where(Category.id.in_(cat_ids)))} if cat_ids else {}
+    return [_rule_out(r, cats[r.category_id]) for r in rows if r.category_id in cats]
+
+
+@router.post("/rules", response_model=TransactionRuleOut, status_code=201)
+def create_rule(data: TransactionRuleIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    pattern = normalize(data.pattern)
+    if not pattern:
+        raise HTTPException(422, "Từ khóa không hợp lệ")
+    cat = get_visible(db, user, data.category_id)
+    if cat.kind != data.kind:
+        raise HTTPException(422, "Danh mục không khớp với loại giao dịch")
+
+    rule = db.scalars(
+        select(TransactionRule).where(
+            TransactionRule.user_id == user.id,
+            TransactionRule.pattern == pattern,
+            TransactionRule.kind == data.kind,
+        )
+    ).first()
+    if rule:
+        rule.category_id = cat.id
+        rule.priority = data.priority
+    else:
+        rule = TransactionRule(
+            user_id=user.id,
+            pattern=pattern,
+            kind=data.kind,
+            category_id=cat.id,
+            priority=data.priority,
+        )
+        db.add(rule)
+
+    updated = 0
+    if data.apply_existing:
+        fallback_name = FALLBACK[data.kind]
+        fallback_ids = set(
+            db.scalars(
+                select(Category.id).where(
+                    Category.name == fallback_name,
+                    Category.kind == data.kind,
+                    or_(Category.user_id == user.id, Category.user_id.is_(None)),
+                )
+            )
+        )
+        tx_types = ("income",) if data.kind == "income" else ("expense", "refund")
+        txs = db.scalars(
+            select(Transaction).where(
+                Transaction.user_id == user.id,
+                Transaction.type.in_(tx_types),
+            )
+        ).all()
+        for tx in txs:
+            if tx.category_id is None or tx.category_id in fallback_ids:
+                if tx.description and pattern in normalize(tx.description):
+                    tx.category_id = cat.id
+                    updated += 1
+
+    db.commit()
+    db.refresh(rule)
+    return _rule_out(rule, cat, updated_existing=updated)
+
+
+@router.delete("/rules/{rid}", status_code=204)
+def delete_rule(rid: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    rule = db.get(TransactionRule, rid)
+    if not rule or rule.user_id != user.id:
+        raise HTTPException(404, "Không tìm thấy quy tắc")
+    db.delete(rule)
+    db.commit()
 
 
 @router.patch("/{cid}", response_model=CategoryOut)

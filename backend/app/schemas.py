@@ -90,6 +90,25 @@ class CategoryOut(BaseModel):
     is_system: bool
 
 
+class TransactionRuleIn(BaseModel):
+    pattern: str = Field(min_length=1, max_length=100)
+    kind: Literal["income", "expense"]
+    category_id: uuid.UUID
+    priority: int = 200
+    apply_existing: bool = True
+
+
+class TransactionRuleOut(BaseModel):
+    id: uuid.UUID
+    pattern: str
+    kind: str
+    category_id: uuid.UUID
+    category_name: str
+    category_color: str
+    priority: int
+    updated_existing: int = 0
+
+
 class TransactionIn(BaseModel):
     type: TxType
     amount: Decimal = Field(max_digits=18, decimal_places=2)

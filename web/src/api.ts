@@ -5,6 +5,7 @@ export interface SepayConfig {has_api_token:boolean;api_token_masked:string;has_
 export interface SepaySyncResult {imported:number;skipped:number;accounts_synced:number;message:string}
 export interface SyncLog {id:string;bank_account_id:string;account_name:string;started_at:string;status:string;imported:number;error_message:string}
 export interface Category {id:string;kind:'income'|'expense';name:string;icon:string;color:string;is_system:boolean}
+export interface TransactionRule {id:string;pattern:string;kind:'income'|'expense';category_id:string;category_name:string;category_color:string;priority:number;updated_existing?:number}
 export interface Transaction {id:string;type:TxType;amount:string;description:string;note:string;transaction_date:string;bank_account_id:string;account_name:string;transfer_account_id:string|null;category_id:string|null;category_name:string|null;category_icon:string|null;category_color:string|null;source:string;status:string}
 export interface Dashboard {income:string;expense:string;total_balance:string;remaining:string;recent:Transaction[];[key:string]:any}
 export class ApiError extends Error {constructor(public status:number,message:string){super(message)}}

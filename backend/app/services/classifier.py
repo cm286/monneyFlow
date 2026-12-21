@@ -3,7 +3,7 @@ import unicodedata
 import uuid
 from typing import Optional
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..models import Category, TransactionRule
@@ -51,7 +51,7 @@ def classify(db: Session, user_id: uuid.UUID, description: str, kind: str) -> Op
     if text:
         rules = db.scalars(select(TransactionRule).where(
             TransactionRule.user_id == user_id, TransactionRule.kind == kind
-        ).order_by(TransactionRule.priority.desc())).all()
+        ).order_by(TransactionRule.priority.desc(), func.length(TransactionRule.pattern).desc())).all()
         for r in rules:
             if r.pattern in text:
                 return r.category_id
