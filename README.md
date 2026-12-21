@@ -149,4 +149,5 @@ Backend cần chạy tại `http://127.0.0.1:8000`. Frontend gửi request tới
 - Backend hiện tại chưa có API xóa/sửa danh mục và chưa có endpoint sync log, lọc source, hay thao tác phân loại giao dịch thành transfer. Các chức năng đó không được giả lập ở frontend; sẽ cần bổ sung backend có test ở giai đoạn phù hợp.
 - Giao diện SePay hiện chỉ thể hiện trạng thái chưa kết nối; chưa có webhook ở giai đoạn 1.
 #   m o n n e y F l o w  
+ #   m o n n e y F l o w  
  
